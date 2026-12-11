@@ -1,0 +1,21 @@
+# ashita-addons
+
+Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
+
+| Addon | What it does |
+|---|---|
+| [checklist](checklist/) | In-game daily, weekly and monthly to-do window |
+
+## Install
+
+1. Download this repository (**Code > Download ZIP**).
+2. Copy the addon's folder (for example `checklist`) into Ashita's `addons` folder.
+3. In game, type `/addon load checklist`.
+
+To load it every time, add that line to Ashita's `scripts/default.txt`.
+
+Third-party tools are against Square Enix's terms of service. Use at your own risk.
+
+## License
+
+[MIT](LICENSE)
