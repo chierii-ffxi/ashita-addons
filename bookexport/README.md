@@ -36,6 +36,47 @@ Macros come as one table per macro set, with a **Jump to** line at the top that 
 
 Equipment sets are one table per set (slot and item). Auto-translate phrases appear in `{braces}`. Empty macros and empty slots are left out. There is no date in the files, so exporting unchanged data creates no Git changes.
 
+## Example
+
+Made-up sample data, not a real export.
+
+**`<folder>_macros.md`**
+
+```markdown
+# Macro books
+
+🟦 spell · 🟨 ability · 🟧 weapon skill · 🟩 gear · 🟪 chat or echo · 🟫 item · ⬜ other
+
+**Jump to:** [WHM](#book-1-whm) | [RDM](#book-2-rdm) | [DRG](#book-3-drg)
+
+# Book 1: WHM
+
+## Macro set 1
+
+| Key | Macro | Lines |
+|---|---|---|
+| Ctrl 1 | **Cure4** | 🟦 `{/magic} {Cure IV} <stpt>` |
+| Ctrl 2 | **Haste** | 🟦 `{/magic} {Haste} <stpt>`<br>🟩 `{/equipset} 12 <wait 2>`<br>🟩 `{/equipset} 1` |
+| Alt 1 | **Idle** | 🟩 `{/equipset} 1 echo [Idle]` |
+```
+
+**`<folder>_gearsets.md`**
+
+```markdown
+# Equipment sets
+
+## Equipset 12: Enhancing
+
+| Slot | Item |
+|---|---|
+| Main | Gada |
+| Head | Telchine Cap |
+| Body | Telchine Chasuble |
+| Back | Alaunus's Cape |
+```
+
+Each book heading, macro set and equipment set becomes a clickable, formatted section on GitHub and in the VS Code preview.
+
 ## Good to know
 
 - Augments are not stored in equipment set files, so they cannot appear.
