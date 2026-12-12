@@ -62,10 +62,9 @@ ashita.events.register('text_in', 'text_in_cb', function (e)
     if (e.message:find('Background music:', 1, true) == nil) then return; end
     game_muted = e.message:find('Background music: muted', 1, true) ~= nil;
     -- We wanted silence but it came back on: switch once more.
-    if (retry and not game_muted) then
-        retry = false;
-        toggle_game_music();
-    end
+    local correct = retry and not game_muted;
+    retry = false;
+    if (correct) then toggle_game_music(); end
 end);
 
 -- Zoning turns the game music back on.
