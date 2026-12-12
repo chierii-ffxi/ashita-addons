@@ -1,6 +1,6 @@
 addon.name    = 'bookexport';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.5';
+addon.version = '0.7';
 addon.desc    = 'Writes your macro books and equipment sets to Markdown files. Read only.';
 
 -- File layouts as documented by Hamham-Fenrir (print_equipset / print_macrobook).
@@ -99,7 +99,7 @@ local SLOTS = {
 };
 
 local function gear_sets(dir)
-    local out, total = { }, 0;
+    local out, total, filled = { }, 0, { };
     for file = 0, 9 do
         local data = read_file(('%ses%d.dat'):fmt(dir, file));
         for set = 0, 19 do
@@ -117,6 +117,7 @@ local function gear_sets(dir)
                 if (#lines > 0) then
                     total = total + 1;
                     local title = decode(data:sub(start, start + 15));
+                    filled[file * 20 + set + 1] = title;
                     table.insert(out, ('## Equipset %d%s'):fmt(file * 20 + set + 1, title ~= '' and (': ' .. title) or ''));
                     table.insert(out, '');
                     table.insert(out, '| Slot | Item |');
@@ -127,7 +128,151 @@ local function gear_sets(dir)
             end
         end
     end
-    return out, total;
+    return out, total, filled;
+end
+
+-------------------------------------------------------------------------------
+-- Checks. "used" collects the equipsets that any macro calls.
+-------------------------------------------------------------------------------
+local function check_line(line, filled, used)
+    local found = { };
+    if (not line:match('^{?/')) then
+        table.insert(found, 'No command at the start, so the game would say this line in chat');
+    end
+    local _, quotes = line:gsub('"', '');
+    if (quotes % 2 == 1) then
+        table.insert(found, 'A quotation mark is missing');
+    end
+    local target = line:match('^{?/equipset}?%s+(%S+)');
+    if (target ~= nil) then
+        local n = tonumber(target);
+        if (n == nil) then
+            table.insert(found, 'The equipset number is not a number');
+        else
+            used[n] = true;
+            if (filled[n] == nil) then
+                table.insert(found, ('Equipset %d is empty'):fmt(n));
+            end
+        end
+    end
+    return found;
+end
+
+local function report(problems, filled, used)
+    local out = { };
+    table.insert(out, '## Problems in macros');
+    table.insert(out, '');
+    if (#problems == 0) then
+        table.insert(out, 'None found.');
+    else
+        table.insert(out, '| Where | Macro | Line | Problem |');
+        table.insert(out, '|---|---|---|---|');
+        for _, row in ipairs(problems) do table.insert(out, row); end
+    end
+    table.insert(out, '');
+    table.insert(out, '## Equipsets no macro calls');
+    table.insert(out, '');
+    table.insert(out, 'Not necessarily a mistake: you may use these from the menu.');
+    table.insert(out, '');
+    local numbers = { };
+    for n in pairs(filled) do
+        if (not used[n]) then table.insert(numbers, n); end
+    end
+    table.sort(numbers);
+    if (#numbers == 0) then table.insert(out, 'None.'); end
+    for _, n in ipairs(numbers) do
+        table.insert(out, ('- Equipset %d: %s'):fmt(n, filled[n]));
+    end
+    return out;
+end
+
+-------------------------------------------------------------------------------
+-- Strict mode: style warnings. There is no rulebook, so the way you write a
+-- command most often counts as correct.
+-------------------------------------------------------------------------------
+local ALIAS = { ['/ma'] = '/magic', ['/ja'] = '/jobability', ['/ws'] = '/weaponskill', ['/p'] = '/party' };
+
+local function command_of(line)
+    local written = line:match('^({?/%w+}?)');
+    if (written == nil) then return nil; end
+    written = written:lower();
+    local name = written:gsub('[{}]', '');
+    return written, ALIAS[name] or name;
+end
+
+local function equipset_of(line)
+    local n = tonumber(line:match('^{?/equipset}?%s+(%d+)'));
+    if (n == nil) then return nil; end
+    local label = line:match('echo}?%s+(.-)%s*$');
+    return n, label, line:find('echo', 1, true) ~= nil;
+end
+
+local function most_common(counts)
+    local best, top = nil, 0;
+    for text, count in pairs(counts) do
+        if (count > top or (count == top and text < best)) then best, top = text, count; end
+    end
+    return best;
+end
+
+local function tally(t, key, value)
+    t[key] = t[key] or { };
+    t[key][value] = (t[key][value] or 0) + 1;
+end
+
+-- "seen" holds one entry per macro: { where, title, lines }.
+local function style_report(seen)
+    local forms, labels = { }, { };
+    for _, macro in ipairs(seen) do
+        for _, line in ipairs(macro.lines) do
+            local written, group = command_of(line);
+            if (written ~= nil) then tally(forms, group, written); end
+            local n, label = equipset_of(line);
+            if (n ~= nil and label ~= nil) then tally(labels, n, label); end
+        end
+    end
+
+    local rows, spelling, no_echo, other_label = { }, 0, 0, 0;
+    for _, macro in ipairs(seen) do
+        local notes = { };
+        for i, line in ipairs(macro.lines) do
+            local written, group = command_of(line);
+            if (written ~= nil) then
+                local usual = most_common(forms[group]);
+                if (written ~= usual) then
+                    spelling = spelling + 1;
+                    table.insert(notes, ('line %d: `%s`, you mostly write `%s`'):fmt(i, written, usual));
+                end
+            end
+            local n, label, echoes = equipset_of(line);
+            if (n ~= nil and not echoes) then
+                no_echo = no_echo + 1;
+                table.insert(notes, ('line %d: equipset %d has no echo'):fmt(i, n));
+            elseif (n ~= nil and label ~= nil and label ~= most_common(labels[n])) then
+                other_label = other_label + 1;
+                table.insert(notes, ('line %d: equipset %d says `%s`, mostly `%s`'):fmt(
+                    i, n, (label:gsub('|', '\\|')), (most_common(labels[n]):gsub('|', '\\|'))));
+            end
+        end
+        if (#notes > 0) then
+            table.insert(rows, ('| %s | %s | %s |'):fmt(macro.where, (macro.title:gsub('|', '\\|')), table.concat(notes, '<br>')));
+        end
+    end
+
+    local out = {
+        '', '## Style warnings (strict)', '',
+        '| Rule | Lines |', '|---|---|',
+        ('| Command written differently from usual | %d |'):fmt(spelling),
+        ('| /equipset without echo | %d |'):fmt(no_echo),
+        ('| Same equipset, different echo text | %d |'):fmt(other_label),
+        '',
+    };
+    if (#rows > 0) then
+        table.insert(out, '| Where | Macro | Warnings |');
+        table.insert(out, '|---|---|---|');
+        for _, row in ipairs(rows) do table.insert(out, row); end
+    end
+    return out, spelling + no_echo + other_label;
 end
 
 -------------------------------------------------------------------------------
@@ -176,7 +321,8 @@ local function slug(text)
     return (text:lower():gsub('[^%w%s_-]', ''):gsub('%s', '-'));
 end
 
-local function macros(dir)
+local function macros(dir, filled)
+    local problems, used, seen = { }, { }, { };
     local out, total, names, current, jump = { }, 0, book_names(dir), 0, { };
     for num = 0, 399 do
         local data = read_file(('%smcr%s.dat'):fmt(dir, num == 0 and '' or tostring(num)));
@@ -186,13 +332,30 @@ local function macros(dir)
                 local start = 29 + m * 380;  -- 28 byte header, 380 bytes per macro
                 if (#data >= start + 373) then
                     local title = decode(data:sub(start + 366, start + 373));
-                    local lines = { };
+                    local lines, texts = { }, { };
                     for n = 0, 5 do
                         local line = decode(data:sub(start + n * 61, start + n * 61 + 60));
-                        if (line ~= '') then table.insert(lines, cell(line)); end
+                        if (line ~= '') then
+                            table.insert(lines, cell(line));
+                            table.insert(texts, line);
+                            for _, problem in ipairs(check_line(line, filled, used)) do
+                                local book_name = names[book] or '';
+                                table.insert(problems, ('| %s, set %d, %s %d | %s | %s | %s |'):fmt(
+                                    book_name ~= '' and book_name or ('Book ' .. book), page,
+                                    (m < 10) and 'Ctrl' or 'Alt', (m % 10 + 1) % 10,
+                                    (title:gsub('|', '\\|')), cell(line), problem));
+                            end
+                        end
                     end
                     if (title ~= '' or #lines > 0) then
                         total = total + 1;
+                        local book_name = names[book] or '';
+                        table.insert(seen, {
+                            where = ('%s, set %d, %s %d'):fmt(book_name ~= '' and book_name or ('Book ' .. book), page,
+                                (m < 10) and 'Ctrl' or 'Alt', (m % 10 + 1) % 10),
+                            title = title,
+                            lines = texts,
+                        });
                         local key = (m < 10) and 'Ctrl' or 'Alt';
                         table.insert(rows, ('| %s %d | **%s** | %s |'):fmt(key, (m % 10 + 1) % 10,
                             title == '' and '-' or title:gsub('|', '\\|'), table.concat(lines, '<br>')));
@@ -221,7 +384,7 @@ local function macros(dir)
         table.insert(out, 1, '**Jump to:** ' .. table.concat(jump, ' | '));
         table.insert(out, 2, '');
     end
-    return out, total;
+    return out, total, report(problems, filled, used), #problems, seen;
 end
 
 -------------------------------------------------------------------------------
@@ -243,24 +406,34 @@ local function write_file(path, heading, lines, legend)
     return true;
 end
 
-local function export()
+local function export(strict)
     if (config.folder == '') then
         message('First tell me your character folder: /bookexport folder <name inside USER>');
         return;
     end
     local dir = config.root .. config.folder .. '\\';
-    local gear, gear_total = gear_sets(dir);
-    local book, book_total = macros(dir);
+    local gear, gear_total, filled = gear_sets(dir);
+    local book, book_total, checks, problem_total, seen = macros(dir, filled);
     if (gear_total == 0 and book_total == 0) then
         message('Found nothing in ' .. dir);
         return;
     end
 
+    local warning_total = 0;
+    if (strict) then
+        local style, count = style_report(seen);
+        warning_total = count;
+        for _, line in ipairs(style) do table.insert(checks, line); end
+    end
+
     local base = AshitaCore:GetInstallPath() .. 'config\\addons\\bookexport\\';
     ashita.fs.create_directory(base);
     local out = base .. config.folder .. '_';
-    if (write_file(out .. 'gearsets.md', '# Equipment sets', gear) and write_file(out .. 'macros.md', '# Macro books', book, '🟦 spell · 🟨 ability · 🟧 weapon skill · 🟩 gear · 🟪 chat or echo · 🟫 item · ⬜ other')) then
+    if (write_file(out .. 'gearsets.md', '# Equipment sets', gear) and write_file(out .. 'macros.md', '# Macro books', book, '🟦 spell · 🟨 ability · 🟧 weapon skill · 🟩 gear · 🟪 chat or echo · 🟫 item · ⬜ other')
+        and write_file(out .. 'check.md', '# Macro and gear check', checks)) then
         message(('Wrote %d gear sets and %d macros to %s'):fmt(gear_total, book_total, base));
+        message(('Check: %d problem(s) found, see %s_check.md'):fmt(problem_total, config.folder));
+        if (strict) then message(('Strict: %d style warning(s).'):fmt(warning_total)); end
     else
         message('Could not write to ' .. base);
     end
@@ -276,5 +449,5 @@ ashita.events.register('command', 'command_cb', function (e)
         settings.save();
         message('Character folder set to ' .. config.folder);
     end
-    export();
+    export(args[2] == 'strict');
 end);

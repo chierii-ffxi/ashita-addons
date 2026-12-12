@@ -5,7 +5,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 | Addon | What it does |
 |---|---|
 | [checklist](checklist/) | In-game daily, weekly and monthly to-do window |
-| [bookexport](bookexport/) | Exports your macro books and equipment sets to readable Markdown |
+| [bookexport](bookexport/) | Exports and checks your macro books and equipment sets as readable Markdown |
 
 ## Install
 

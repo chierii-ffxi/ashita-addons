@@ -1,6 +1,6 @@
 # bookexport
 
-Writes your **macro books** and **equipment sets** to two Markdown files you can read anywhere, for example on GitHub. It only reads your game files and never changes them.
+Writes your **macro books** and **equipment sets** to Markdown files you can read anywhere, for example on GitHub, and **checks them for mistakes**. It only reads your game files and never changes them.
 
 It replaces running separate scripts with one command in game. Item names and auto-translate phrases come from the game itself, so you need no Python and no name lists.
 
@@ -11,14 +11,38 @@ It replaces running separate scripts with one command in game. Item names and au
 /bookexport folder <your character folder>
 ```
 
-Your character folder is the one inside `...\PlayOnline\SquareEnix\FINAL FANTASY XI\USER\`. Its name is a short code such as `15c2d14`. It is saved, so from then on `/bookexport` is enough. Run it again whenever your macros or sets change.
+Your character folder is the one inside `...\PlayOnline\SquareEnix\FINAL FANTASY XI\USER\`. Its name is a short code such as `15c2d14`. It is saved, so from then on `/bookexport` is enough. Run it again whenever your macros or sets change. You can fix something in game, run the command again and see the result without leaving the game.
 
 The files are written to `config\addons\bookexport\` inside your Ashita folder:
 
 - `<folder>_macros.md`
 - `<folder>_gearsets.md`
+- `<folder>_check.md`
 
 If your game is installed somewhere else, change `root` in the addon's settings file.
+
+## Checking your macros
+
+Every export also writes a check report. It lists:
+
+- `/equipset` lines that call an empty set, or have no set number
+- lines without a `/` command, which the game would say in chat
+- missing quotation marks
+- equipment sets that no macro calls (often fine, for example lockstyle sets)
+
+### Strict mode
+
+```
+/bookexport strict
+```
+
+Adds style warnings to the report. There is no fixed rulebook: the way **you** write something most often counts as correct.
+
+- a command spelled differently from usual, such as `/equipset` and `{/equipset}`, or `/ma` and `{/magic}`
+- `/equipset` lines without an `echo`
+- the same set with different `echo` text
+
+The addon only reports. It never changes your macros.
 
 ## What the files look like
 
