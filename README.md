@@ -6,6 +6,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 |---|---|
 | [checklist](checklist/) | In-game daily, weekly and monthly to-do window |
 | [bookexport](bookexport/) | Exports and checks your macro books and equipment sets as readable Markdown |
+| [mybgm](mybgm/) | Shuffles your own music in place of the game music (needs mpv) |
 
 ## Install
 
