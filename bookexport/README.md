@@ -11,7 +11,7 @@ It replaces running separate scripts with one command in game. Item names and au
 /bookexport folder <your character folder>
 ```
 
-Your character folder is the one inside `...\PlayOnline\SquareEnix\FINAL FANTASY XI\USER\`. Its name is a short code such as `15c2d14`. It is saved, so from then on `/bookexport` is enough. Run it again whenever your macros or sets change. You can fix something in game, run the command again and see the result without leaving the game.
+Your character folder is the one inside `...\PlayOnline\SquareEnix\FINAL FANTASY XI\USER\`. Its name is a short code such as `15c2d14`. It is saved, so from then on `/bookexport` is enough. Run it again whenever your macros or sets change. The addon reads what the game has saved to disk, which may not happen right after an edit. **If a change does not show up, change zones and export again.** You do not need to log out.
 
 The files are written to `config\addons\bookexport\` inside your Ashita folder:
 
