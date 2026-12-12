@@ -2,6 +2,10 @@
 
 Watch your own videos in a corner of the screen while you sit in town. A small in-game window browses your video folder, and the video plays in an [mpv](https://mpv.io) window on top of the game. No game files are changed.
 
+![The mytv window and a video over the game](screenshot.png)
+
+*File names are placeholders and the video is softened.*
+
 **Play the game in borderless window mode.** The video cannot sit on top of exclusive full screen.
 
 ## You need mpv
@@ -25,7 +29,7 @@ The addon looks for `mpv.exe` in those places and on your `PATH`. If it is somew
 /mytv folder D:\Videos
 ```
 
-Your Windows `Videos` folder is used until you set another one. `/mytv` shows or hides the window. Click through your folders, then click a video. The videos after it in the same folder are queued.
+Your Windows `Videos` folder is used until you set another one. `/mytv` shows or hides the window, which you can resize by dragging its corner. Click through your folders, then click a video. The videos after it in the same folder are queued.
 
 | In the window | |
 |---|---|
@@ -33,7 +37,7 @@ Your Windows `Videos` folder is used until you set another one. `/mytv` shows or
 | Pause, -10s, +30s, Skip OP, Prev, Next, Stop | Playback. Skip OP jumps 85 seconds |
 | Subtitles, Audio | Switch subtitle or audio track |
 | Small, Medium, Large and four corners | Size and place of the video |
-| Mouse clicks pass through the video | Reach the game underneath |
+| Click through video | Mouse clicks reach the game underneath |
 
 Commands: `/mytv continue`, `pause`, `next`, `prev`, `stop`, `folder [path]`, `mpv [path]`.
 

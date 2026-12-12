@@ -1,6 +1,6 @@
 addon.name    = 'mytv';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.5';
+addon.version = '0.6';
 addon.desc    = 'Browse your videos in game and play them in an mpv window on top.';
 
 require 'common';
@@ -318,8 +318,20 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
+local row_width = 0;          -- how much of the current button row is used
+local controls_height = 150;  -- measured each frame, so the file list gets the rest
+
+-- Buttons wrap onto a new line when the window is too narrow.
 local function button(label, action, first)
-    if (not first) then imgui.SameLine(); end
+    local text_width = imgui.CalcTextSize(label);
+    local width = text_width + 8;                  -- button padding
+    local room = imgui.GetWindowWidth() - 28;      -- window padding
+    if (not first and row_width + 8 + width <= room) then
+        imgui.SameLine();
+        row_width = row_width + 8 + width;
+    else
+        row_width = width;
+    end
     if (imgui.Button(label)) then action(); end
 end
 
@@ -335,7 +347,7 @@ local function draw_browser()
     button('Continue', resume);
     if (listing == nil) then return; end
 
-    imgui.BeginChild('##files', { 440, 320 }, ImGuiChildFlags_Borders);
+    imgui.BeginChild('##files', { 0, -controls_height }, ImGuiChildFlags_Borders);
     local open_dir, open_file = nil, nil;
     for i, name in ipairs(listing.dirs) do
         if (imgui.Selectable(('[ %s ]##d%d'):fmt(name, i))) then open_dir = name; end
@@ -377,7 +389,7 @@ local function draw_controls()
     button('Bottom right', function () place(nil, '-40-40'); end);
 
     local box = { config.clickthrough };
-    if (imgui.Checkbox('Mouse clicks pass through the video', box)) then
+    if (imgui.Checkbox('Click through video', box)) then
         config.clickthrough = box[1];
         settings.save();
         send('set input-cursor-passthrough ' .. (box[1] and 'yes' or 'no'));
@@ -423,10 +435,14 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 5);
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 14, 12 });
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 8, 6 });
-    if (imgui.Begin('My TV', is_open, ImGuiWindowFlags_AlwaysAutoResize)) then
+    imgui.SetNextWindowSize({ 460, 600 }, ImGuiCond_FirstUseEver);
+    imgui.SetNextWindowSizeConstraints({ 260, 320 }, { FLT_MAX, FLT_MAX });
+    if (imgui.Begin('My TV', is_open, ImGuiWindowFlags_None)) then
         draw_browser();
+        local top = imgui.GetCursorPosY();
         imgui.Separator();
         draw_controls();
+        controls_height = imgui.GetCursorPosY() - top + 6;
     end
     imgui.End();
     imgui.PopStyleVar(4);
