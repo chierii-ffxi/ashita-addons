@@ -1,12 +1,26 @@
 addon.name    = 'chainhint';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.3';
+addon.version = '0.4';
 addon.desc    = 'After your weapon skill, reminds you which of your own can skillchain with it.';
 
 require 'common';
 local chat = require 'chat';
+local settings = require 'settings';
 
 local weaponskills = require 'weaponskills';
+
+-- Names of the weapon skills you do not want suggested, saved for each character.
+local config = settings.load(T{ hidden = T{} });
+settings.register('settings', 'settings_update', function (s)
+    if (s ~= nil) then config = s; end
+end);
+
+local function hidden_index(name)
+    for i, hidden in ipairs(config.hidden) do
+        if (hidden == name) then return i; end
+    end
+    return nil;
+end
 
 -- chains[first][second] = { result, level }
 local chains = {
@@ -53,7 +67,7 @@ local function follow_ups(properties)
     local player = AshitaCore:GetMemoryManager():GetPlayer();
     local found = {};
     for id, ws in pairs(weaponskills) do
-        if (player:HasWeaponSkill(id)) then
+        if (player:HasWeaponSkill(id) and hidden_index(ws[1]) == nil) then
             local result = combine(properties, ws[2]);
             if (result ~= nil) then
                 table.insert(found, { name = ws[1], result = result[1], level = result[2] });
@@ -104,18 +118,66 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
     remind(ws[1], ws[2], true);
 end);
 
--- /chainhint <weapon skill> shows the reminder without using it.
+local function find_weaponskill(typed)
+    local wanted = typed:gsub('"', ''):lower();
+    for _, ws in pairs(weaponskills) do
+        if (ws[1]:lower() == wanted) then return ws; end
+    end
+    return nil;
+end
+
+local function list_hidden()
+    if (#config.hidden == 0) then
+        message('No weapon skills are hidden.');
+    else
+        message('Hidden: ' .. table.concat(config.hidden, ', '));
+    end
+end
+
+local function set_hidden(typed, hide)
+    if (not hide and typed:lower() == 'all') then
+        config.hidden = T{};
+        settings.save();
+        message('All weapon skills are suggested again.');
+        return;
+    end
+    local ws = find_weaponskill(typed);
+    if (ws == nil) then
+        message(('No weapon skill is called "%s". Type the full name.'):fmt(typed));
+        return;
+    end
+    local index = hidden_index(ws[1]);
+    if (hide and index == nil) then
+        table.insert(config.hidden, ws[1]);
+        table.sort(config.hidden);
+        settings.save();
+    elseif (not hide and index ~= nil) then
+        table.remove(config.hidden, index);
+        settings.save();
+    end
+    message(hide and (ws[1] .. ' will not be suggested.') or (ws[1] .. ' can be suggested again.'));
+end
+
+-- /chainhint <weapon skill> shows the reminder without using it;
+-- hide, show and hidden manage what is left out.
 ashita.events.register('command', 'command_cb', function (e)
     local args = e.command:args();
     if (#args == 0 or args[1] ~= '/chainhint') then return; end
     e.blocked = true;
 
-    local wanted = table.concat(args, ' ', 2):gsub('"', ''):lower();
-    for _, ws in pairs(weaponskills) do
-        if (ws[1]:lower() == wanted) then
-            remind(ws[1], ws[2], false);
-            return;
-        end
+    if (args[2] == 'hidden') then
+        list_hidden();
+        return;
     end
-    message('Use /chainhint <weapon skill name>. Reminders also appear after your weapon skills.');
+    if ((args[2] == 'hide' or args[2] == 'show') and #args > 2) then
+        set_hidden(table.concat(args, ' ', 3):gsub('"', ''), args[2] == 'hide');
+        return;
+    end
+
+    local ws = find_weaponskill(table.concat(args, ' ', 2));
+    if (ws ~= nil) then
+        remind(ws[1], ws[2], false);
+        return;
+    end
+    message('/chainhint <weapon skill> to preview, /chainhint hide|show <weapon skill>, /chainhint hidden');
 end);
