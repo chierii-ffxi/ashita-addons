@@ -9,6 +9,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 | [mybgm](mybgm/) | Shuffles your own music in place of the game music (needs mpv) |
 | [mytv](mytv/) | Browse and watch your videos on top of the game (needs mpv) |
 | [chainhint](chainhint/) | Reminds you which of your weapon skills chain with the one you just used |
+| [fpsguard](fpsguard/) | Lowers a few game settings while the frame rate is low, then restores them |
 
 ## Install
 
