@@ -24,6 +24,8 @@ It uses the `config` addon that comes with Ashita. Load it for the first setup; 
     /config get 60                   your normal number of characters
     /fpsguard auto <that number> 25
 
+The game accepts 25 to 51 characters (50 is its default), so 25 is the lowest you can use.
+
 Optional second step. Give it your **normal** values:
 
     /config get 58                   shadows: 2 high, 1 off, 0 circles
@@ -54,7 +56,6 @@ On one PC (Windows 11, RTX 3060, game capped at 60 fps). These are rough observa
 |---|---|
 | Facing a town crowd, then facing a wall | About 46 and 58 fps: drawing characters is the main cost |
 | Character limit 25 | Helped. Town: about 48 to 52 fps. Besieged: about 47-50 to 53-54 |
-| Character limit 20 | No more reliable than 25 |
 | Shadows off | Small effect at most |
 | PC Armor Display | Seemed to help in a brief try |
 | Effects filter | No clear difference in Besieged (other players' effects were mostly filtered already) |
