@@ -387,6 +387,10 @@ ashita.events.register('d3d_present', 'window_cb', function ()
         { ImGuiCol_Button,         { 0.18, 0.22, 0.32, 1.00 } },
         { ImGuiCol_ButtonHovered,  { 0.28, 0.34, 0.48, 1.00 } },
         { ImGuiCol_ChildBg,        { 0.09, 0.11, 0.15, 1.00 } },
+        { ImGuiCol_ScrollbarBg,          { 0.05, 0.06, 0.09, 1.00 } },
+        { ImGuiCol_ScrollbarGrab,        { 0.22, 0.27, 0.40, 1.00 } },
+        { ImGuiCol_ScrollbarGrabHovered, { 0.28, 0.34, 0.48, 1.00 } },
+        { ImGuiCol_ScrollbarGrabActive,  { 0.34, 0.42, 0.58, 1.00 } },
     };
     for _, c in ipairs(colors) do imgui.PushStyleColor(c[1], c[2]); end
     imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 10);

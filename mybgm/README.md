@@ -2,6 +2,10 @@
 
 Shuffles **your own music** in place of the game's background music. It mutes the game music with the game's own `/mutebgm`, and does so again after each zone. No game files are changed.
 
+![The mybgm window over the game](screenshot.png)
+
+*The track and folder names are placeholders. Show the window with `/mybgm gui`.*
+
 ## You need mpv
 
 The addon plays your files with [mpv](https://mpv.io), a free media player, so FLAC, MP3, M4A, WAV and most other formats work. Install it one of these ways:
