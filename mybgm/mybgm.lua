@@ -1,11 +1,12 @@
 addon.name    = 'mybgm';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.3';
+addon.version = '0.4';
 addon.desc    = 'Shuffles your own music with mpv in place of the game music.';
 
 require 'common';
 local chat     = require 'chat';
 local settings = require 'settings';
+local imgui    = require 'imgui';
 local ffi      = require 'ffi';
 
 local default_settings = T{
@@ -13,6 +14,7 @@ local default_settings = T{
     root   = (os.getenv('USERPROFILE') or 'C:') .. '\\Music',
     folder = '',       -- inside root; empty means the whole collection
     volume = 50,
+    visible = false,   -- the window is off until you type /mybgm gui
 };
 local config = settings.load(default_settings);
 
@@ -23,6 +25,8 @@ end);
 
 -- mpv listens on this Windows pipe for commands such as "playlist-next".
 local PIPE = '\\\\.\\pipe\\ffxi-mybgm';
+local HOME = AshitaCore:GetInstallPath() .. 'config\\addons\\mybgm\\';
+local NOW  = HOME .. 'now.txt';  -- written by a small script inside mpv: what is playing
 
 local playing    = false;  -- we started mpv
 local game_muted = false;  -- what the game last reported
@@ -118,9 +122,44 @@ end
 -------------------------------------------------------------------------------
 -- Player
 -------------------------------------------------------------------------------
+-- mpv runs this itself and notes the current track, so the window can show it.
+local function prepare()
+    ashita.fs.create_directory(HOME);
+    local out = (NOW:gsub('\\', '/'));
+    local f = io.open(HOME .. 'now.lua', 'wb');
+    if (f == nil) then return; end
+    f:write('local OUT = "' .. out .. '"\n');
+    f:write([[
+local function tag(name)
+    local meta = mp.get_property_native('metadata') or {}
+    for key, value in pairs(meta) do
+        if key:lower() == name then return (tostring(value):gsub('[\r\n]+', ' ')) end
+    end
+    return ''
+end
+local function note()
+    if not mp.get_property('path') then return end
+    local f = io.open(OUT, 'wb')
+    if not f then return end
+    local title = tag('title')
+    if title == '' then title = (tostring(mp.get_property('media-title') or ''):gsub('[\r\n]+', ' ')) end
+    f:write(mp.get_property('pause') == 'yes' and 'yes' or 'no', '\n', title, '\n', tag('artist'), '\n',
+        tag('album'), '\n', (tostring(mp.get_property('path') or ''):gsub('[\r\n]+', ' ')), '\n')
+    f:close()
+end
+mp.register_event('file-loaded', note)
+mp.observe_property('pause', 'string', note)
+mp.register_event('shutdown', function () os.remove(OUT) end)
+]]);
+    f:close();
+end
+
 local function start_player(mpv, path)
+    prepare();
+    os.remove(NOW);
     local args = table.concat({
         '--no-config', '--no-video', '--no-terminal', '--force-window=no',
+        '"--script=' .. HOME .. 'now.lua"',
         '--shuffle', '--loop-playlist=inf',
         '--directory-mode=recursive', '--directory-filter-types=audio',
         ('--volume=%d'):fmt(config.volume),
@@ -232,13 +271,145 @@ local function play()
     message('Shuffling ' .. path);
 end
 
+local function choose(folder)
+    config.folder = folder;
+    settings.save();
+    play();
+end
+
+local function set_volume(volume)
+    config.volume = math.max(0, math.min(100, math.floor(volume)));
+    settings.save();
+    send(('set volume %d'):fmt(config.volume));
+end
+
 local function stop()
     send('quit');
     playing = false;
     restore_game();
 end
 
+-------------------------------------------------------------------------------
+-- Window (off until /mybgm gui)
+-------------------------------------------------------------------------------
+local YELLOW = { 1.00, 0.85, 0.30, 1.00 };
+local now, now_due = nil, 0;     -- what mpv says is playing, read once a second
+local folders = nil;             -- folders inside your music folder
+local row_width = 0;
+
+local function read_now()
+    local f = io.open(NOW, 'rb');
+    if (f == nil) then now = nil; return; end
+    local text = f:read('*a');
+    f:close();
+    local lines = { };
+    for line in text:gmatch('([^\n]*)\n') do table.insert(lines, line); end
+    if (#lines < 5) then return; end  -- caught while being written
+    now = { paused = lines[1] == 'yes', title = lines[2], artist = lines[3], album = lines[4], path = lines[5] };
+end
+
+-- Buttons wrap onto a new line when the window is too narrow.
+local function button(label, action, first)
+    local width = imgui.CalcTextSize(label) + 8;
+    local room = imgui.GetWindowWidth() - 28;
+    if (not first and row_width + 8 + width <= room) then
+        imgui.SameLine();
+        row_width = row_width + 8 + width;
+    else
+        row_width = width;
+    end
+    if (imgui.Button(label)) then action(); end
+end
+
+local function draw_window()
+    if (now ~= nil) then
+        imgui.PushStyleColor(ImGuiCol_Text, YELLOW);
+        imgui.TextWrapped(now.title ~= '' and now.title or '(no title)');
+        imgui.PopStyleColor(1);
+        local detail = now.artist;
+        if (now.album ~= '') then detail = (detail ~= '') and (detail .. ' - ' .. now.album) or now.album; end
+        if (detail ~= '') then imgui.TextDisabled(detail); end
+        local inside = now.path:gsub('/', '\\');
+        if (inside:lower():sub(1, #config.root) == config.root:lower()) then
+            local relative = inside:sub(#config.root + 2):match('^(.*)\\[^\\]+$');
+            if (relative ~= nil and relative ~= '') then imgui.TextDisabled(relative); end
+        end
+    else
+        imgui.TextDisabled(playing and 'Starting...' or 'Nothing is playing.');
+    end
+    imgui.Separator();
+
+    if (now == nil and not playing) then
+        button('Play', play, true);
+    else
+        button((now ~= nil and now.paused) and 'Resume' or 'Pause', function () send('cycle pause'); end, true);
+        button('Prev', function () send('playlist-prev'); end);
+        button('Next', function () send('playlist-next'); end);
+        button('Stop', stop);
+    end
+    button('Vol -', function () set_volume(config.volume - 5); end, true);
+    button('Vol +', function () set_volume(config.volume + 5); end);
+    imgui.SameLine();
+    imgui.TextDisabled(('Volume %d'):fmt(config.volume));
+
+    if (imgui.CollapsingHeader('Folders')) then
+        if (folders == nil) then folders = subfolders(config.root); end
+        button('Refresh', function () folders = nil; end, true);
+        imgui.BeginChild('##bgm_folders', { 0, 200 }, ImGuiChildFlags_Borders);
+        local pick = nil;
+        local current = config.folder:match('^[^\\]*');
+        if (imgui.Selectable('All##all', current == '')) then pick = ''; end
+        for i, name in ipairs(folders or { }) do
+            if (imgui.Selectable(('%s##f%d'):fmt(name, i), current == name)) then pick = name; end
+        end
+        imgui.EndChild();
+        if (pick ~= nil) then choose(pick); end
+    end
+end
+
+ashita.events.register('d3d_present', 'window_cb', function ()
+    if (not config.visible) then return; end
+    if (os.clock() >= now_due) then
+        now_due = os.clock() + 1;
+        read_now();
+    end
+
+    local is_open = { true };
+    -- Same theme as mytv.
+    local colors = {
+        { ImGuiCol_WindowBg,       { 0.07, 0.08, 0.11, 0.94 } },
+        { ImGuiCol_TitleBg,        { 0.10, 0.12, 0.17, 1.00 } },
+        { ImGuiCol_TitleBgActive,  { 0.14, 0.17, 0.25, 1.00 } },
+        { ImGuiCol_Border,         { 0.30, 0.36, 0.50, 0.60 } },
+        { ImGuiCol_Header,         { 0.14, 0.17, 0.24, 1.00 } },
+        { ImGuiCol_HeaderHovered,  { 0.20, 0.25, 0.35, 1.00 } },
+        { ImGuiCol_HeaderActive,   { 0.24, 0.30, 0.42, 1.00 } },
+        { ImGuiCol_Button,         { 0.18, 0.22, 0.32, 1.00 } },
+        { ImGuiCol_ButtonHovered,  { 0.28, 0.34, 0.48, 1.00 } },
+        { ImGuiCol_ChildBg,        { 0.09, 0.11, 0.15, 1.00 } },
+    };
+    for _, c in ipairs(colors) do imgui.PushStyleColor(c[1], c[2]); end
+    imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 10);
+    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 5);
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 14, 12 });
+    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 8, 6 });
+    imgui.SetNextWindowSize({ 380, 340 }, ImGuiCond_FirstUseEver);
+    imgui.SetNextWindowSizeConstraints({ 240, 160 }, { FLT_MAX, FLT_MAX });
+    if (imgui.Begin('My BGM', is_open, ImGuiWindowFlags_None)) then
+        draw_window();
+    end
+    imgui.End();
+    imgui.PopStyleVar(4);
+    imgui.PopStyleColor(#colors);
+
+    if (not is_open[1]) then
+        config.visible = false;
+        settings.save();
+    end
+end);
+
 local function help()
+    message('/mybgm gui - show or hide a small window with the current track and controls');
     message('/mybgm play [folder] - shuffle a folder inside your music folder ("all" for everything).');
     message('The start of a name is enough: /mybgm play rach');
     message('/mybgm next | prev | pause | stop | vol <0-100> | mute');
@@ -276,9 +447,7 @@ ashita.events.register('command', 'command_cb', function (e)
     elseif (verb == 'stop') then
         stop();
     elseif ((verb == 'vol' or verb == 'volume') and tonumber(args[3]) ~= nil) then
-        config.volume = math.max(0, math.min(100, math.floor(tonumber(args[3]))));
-        settings.save();
-        send(('set volume %d'):fmt(config.volume));
+        set_volume(tonumber(args[3]));
         message(('Volume %d'):fmt(config.volume));
     elseif (verb == 'vol' or verb == 'volume') then
         message(('Volume is %d. Change it with /mybgm vol <0-100>.'):fmt(config.volume));
@@ -305,6 +474,9 @@ ashita.events.register('command', 'command_cb', function (e)
             settings.save();
         end
         message('mpv: ' .. (find_mpv() or 'not found'));
+    elseif (verb == 'gui') then
+        config.visible = not config.visible;
+        settings.save();
     elseif (verb == 'mute') then
         -- For the rare case that the game music is on while yours plays.
         toggle_game_music();
