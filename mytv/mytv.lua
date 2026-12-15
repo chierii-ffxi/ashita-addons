@@ -1,6 +1,6 @@
 addon.name    = 'mytv';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.6';
+addon.version = '0.7';
 addon.desc    = 'Browse your videos in game and play them in an mpv window on top.';
 
 require 'common';
@@ -335,6 +335,19 @@ local function button(label, action, first)
     if (imgui.Button(label)) then action(); end
 end
 
+-- The last video played is shown in yellow, and so are the folders leading to it.
+local YELLOW = { 1.00, 0.85, 0.30, 1.00 };
+local last_shown, last_due = '', 0;  -- read from disk once a second
+
+local function comparable(path) return (path:gsub('/', '\\'):lower()); end
+
+local function entry(label, yellow)
+    if (yellow) then imgui.PushStyleColor(ImGuiCol_Text, YELLOW); end
+    local clicked = imgui.Selectable(label);
+    if (yellow) then imgui.PopStyleColor(1); end
+    return clicked;
+end
+
 local function draw_browser()
     if (listing == nil) then listing = list(folder); end
 
@@ -349,11 +362,17 @@ local function draw_browser()
 
     imgui.BeginChild('##files', { 0, -controls_height }, ImGuiChildFlags_Borders);
     local open_dir, open_file = nil, nil;
+    if (os.clock() >= last_due) then
+        last_due = os.clock() + 1;
+        last_shown = comparable(last_video() or '');
+    end
+    local here = comparable(full(folder) .. '\\');
     for i, name in ipairs(listing.dirs) do
-        if (imgui.Selectable(('[ %s ]##d%d'):fmt(name, i))) then open_dir = name; end
+        local inside = here .. name:lower() .. '\\';
+        if (entry(('[ %s ]##d%d'):fmt(name, i), last_shown:sub(1, #inside) == inside)) then open_dir = name; end
     end
     for i, name in ipairs(listing.files) do
-        if (imgui.Selectable(('%s##f%d'):fmt(name, i))) then open_file = name; end
+        if (entry(('%s##f%d'):fmt(name, i), last_shown == here .. name:lower())) then open_file = name; end
     end
     imgui.EndChild();
 

@@ -29,6 +29,7 @@ Your Windows `Music` folder is used until you set another one. Settings are save
 | Command | Action |
 |---|---|
 | `/mybgm play [folder]` | Shuffle a folder inside your music folder. `all` plays everything. Without a folder, repeats your last choice |
+| `/mybgm play rach` | The start of a folder name is enough (capitals, spaces and dashes do not matter). If several match, it lists them |
 | `/mybgm next`, `prev`, `pause` | Control playback |
 | `/mybgm stop` | Stop, and bring the game music back |
 | `/mybgm vol [0-100]` (or `volume`) | Show or set the volume |

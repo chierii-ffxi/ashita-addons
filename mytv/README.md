@@ -29,7 +29,7 @@ The addon looks for `mpv.exe` in those places and on your `PATH`. If it is somew
 /mytv folder D:\Videos
 ```
 
-Your Windows `Videos` folder is used until you set another one. `/mytv` shows or hides the window, which you can resize by dragging its corner. Click through your folders, then click a video. The videos after it in the same folder are queued.
+Your Windows `Videos` folder is used until you set another one. `/mytv` shows or hides the window, which you can resize by dragging its corner. Click through your folders, then click a video. The videos after it in the same folder are queued. The last video you played is shown in yellow, and so are the folders leading to it.
 
 | In the window | |
 |---|---|

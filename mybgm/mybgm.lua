@@ -1,11 +1,12 @@
 addon.name    = 'mybgm';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.2';
+addon.version = '0.3';
 addon.desc    = 'Shuffles your own music with mpv in place of the game music.';
 
 require 'common';
 local chat     = require 'chat';
 local settings = require 'settings';
+local ffi      = require 'ffi';
 
 local default_settings = T{
     mpv    = '',       -- empty means search for mpv.exe automatically
@@ -129,6 +130,84 @@ local function start_player(mpv, path)
     ashita.misc.execute(mpv, args, 0);  -- 0 = hidden
 end
 
+-------------------------------------------------------------------------------
+-- Short names: "/mybgm play rach" finds the folder "Rachmaninoff".
+-------------------------------------------------------------------------------
+pcall(ffi.cdef, [[
+    typedef struct {
+        uint32_t attributes;
+        uint32_t times[6];
+        uint32_t size_high, size_low, reserved0, reserved1;
+        wchar_t  name[260];
+        wchar_t  short_name[14];
+    } mybgm_find_data;
+    void* FindFirstFileW(const wchar_t* pattern, mybgm_find_data* data);
+    int   FindNextFileW(void* handle, mybgm_find_data* data);
+    int   FindClose(void* handle);
+    int MultiByteToWideChar(unsigned int cp, unsigned long flags, const char* src, int srclen, wchar_t* dst, int dstlen);
+    int WideCharToMultiByte(unsigned int cp, unsigned long flags, const wchar_t* src, int srclen, char* dst, int dstlen, const char* def, int* used);
+]]);
+
+local function to_wide(text)
+    local n = ffi.C.MultiByteToWideChar(65001, 0, text, -1, nil, 0);
+    local out = ffi.new('wchar_t[?]', n);
+    ffi.C.MultiByteToWideChar(65001, 0, text, -1, out, n);
+    return out;
+end
+
+local function to_utf8(w)
+    local n = ffi.C.WideCharToMultiByte(65001, 0, w, -1, nil, 0, nil, nil);
+    local out = ffi.new('char[?]', n);
+    ffi.C.WideCharToMultiByte(65001, 0, w, -1, out, n, nil, nil);
+    return ffi.string(out);
+end
+
+local function subfolders(path)
+    local names = { };
+    local data = ffi.new('mybgm_find_data');
+    local handle = ffi.C.FindFirstFileW(to_wide(path .. '\\*'), data);
+    if (handle ~= ffi.cast('void*', -1)) then
+        repeat
+            local name = to_utf8(data.name);
+            if (bit.band(data.attributes, 0x10) ~= 0 and name:sub(1, 1) ~= '.') then table.insert(names, name); end
+        until (ffi.C.FindNextFileW(handle, data) == 0);
+        ffi.C.FindClose(handle);
+    end
+    table.sort(names, function (a, b) return a:lower() < b:lower(); end);
+    return names;
+end
+
+-- Capitals, spaces and dashes do not matter when comparing names.
+local function plain(text) return (text:lower():gsub('[%s%-_%.,]', '')); end
+
+-- Turns what you typed into a folder inside your music folder.
+-- Returns the real folder, or nil and the reason.
+local function find_folder(typed)
+    local found = '';
+    for part in typed:gmatch('[^\\/]+') do
+        local base = (found == '') and config.root or (config.root .. '\\' .. found);
+        local names = subfolders(base);
+        local want, exact, starts, inside = plain(part), { }, { }, { };
+        for _, name in ipairs(names) do
+            local have = plain(name);
+            if (have == want) then table.insert(exact, name);
+            elseif (have:sub(1, #want) == want) then table.insert(starts, name);
+            elseif (have:find(want, 1, true) ~= nil) then table.insert(inside, name);
+            end
+        end
+        local pick = (#exact > 0 and exact) or (#starts > 0 and starts) or inside;
+        if (#pick == 0) then
+            return nil, ('No folder in %s looks like "%s".'):fmt(base, part);
+        elseif (#pick > 1 and #exact == 0) then
+            local shown = { };
+            for i = 1, math.min(#pick, 8) do shown[i] = pick[i]; end
+            return nil, ('"%s" could be: %s%s. Type a bit more.'):fmt(part, table.concat(shown, ', '), #pick > 8 and ', ...' or '');
+        end
+        found = (found == '') and pick[1] or (found .. '\\' .. pick[1]);
+    end
+    return found;
+end
+
 local function play()
     local path = config.root;
     if (config.folder ~= '') then path = path .. '\\' .. config.folder; end
@@ -160,7 +239,8 @@ local function stop()
 end
 
 local function help()
-    message('/mybgm play [folder] - shuffle a folder inside your music folder ("all" for everything)');
+    message('/mybgm play [folder] - shuffle a folder inside your music folder ("all" for everything).');
+    message('The start of a name is enough: /mybgm play rach');
     message('/mybgm next | prev | pause | stop | vol <0-100> | mute');
     message('/mybgm folder <path> - your music folder.  /mybgm mpv <path> - where mpv.exe is');
 end
@@ -173,8 +253,17 @@ ashita.events.register('command', 'command_cb', function (e)
     local verb = (args[2] or ''):lower();
     if (verb == 'play') then
         if (#args >= 3) then
-            local folder = table.concat(args, ' ', 3):gsub('"', '');
-            config.folder = (folder:lower() == 'all') and '' or folder;
+            local typed = table.concat(args, ' ', 3):gsub('"', '');
+            local folder = '';
+            if (typed:lower() ~= 'all') then
+                local why;
+                folder, why = find_folder(typed);
+                if (folder == nil) then
+                    message(why);
+                    return;
+                end
+            end
+            config.folder = folder;
             settings.save();
         end
         play();
