@@ -11,6 +11,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 | [chainhint](chainhint/) | Reminds you which of your weapon skills chain with the one you just used |
 | [fpsguard](fpsguard/) | Lowers a few game settings while the frame rate is low, then restores them |
 | [foodhint](foodhint/) | Tells you when your food wears off, and once more three minutes later |
+| [ahlist](ahlist/) | Writes your stock to a file, sorted by what to auction next |
 
 ## Install
 
