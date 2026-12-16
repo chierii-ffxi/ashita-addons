@@ -1,6 +1,6 @@
 addon.name    = 'ahlist';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.9';
+addon.version = '0.10';
 addon.desc    = 'Writes your whole stock to a Markdown file, best auction sellers first. Read only.';
 
 require 'common';
@@ -19,6 +19,7 @@ local CONTAINERS = {
 
 local NO_AUCTION, NO_TRADE = 0x0040, 0x4000;
 local AH_SLOTS = 7;
+local CHAT_LINES = 5;
 
 local DEFAULT_RULES = [[
 # What sells on your server. One item name per line; * matches anything.
@@ -385,6 +386,15 @@ local function export()
     f:write(table.concat(out, '\n'), '\n');
     f:close();
     message('Written: ' .. path);
+
+    if (#next_up == 0) then
+        message('Nothing ready to list.');
+        return;
+    end
+    message('List next:');
+    for i = 1, math.min(#next_up, CHAT_LINES) do
+        message(next_up[i]);
+    end
 end
 
 ashita.events.register('command', 'command_cb', function (e)

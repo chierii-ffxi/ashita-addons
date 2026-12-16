@@ -12,6 +12,7 @@ moved, sold or sent.
 ```
 
 The file is written to `Ashita\config\addons\ahlist\<Character>.md`.
+The first five **List next** suggestions are also printed to your chat log.
 
 It covers inventory, safe, storage, locker, satchel, sack, case and the
 wardrobes (temporary items are skipped). Run it while logged in on the
