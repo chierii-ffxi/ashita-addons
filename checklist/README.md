@@ -10,6 +10,7 @@ An in-game to-do window, so you don't have to alt-tab to a spreadsheet. It only 
 - **Automatic resets:** daily at midnight JST, weekly at Sunday midnight JST
 - **Monthly reset** by button, since version update dates vary
 - **Step counters** for tasks such as 3 of 15 Peculiar Footprints
+- **Notes:** three short lines for things to remember, which the resets leave alone
 - **Edit in game:** add, rename, remove and set goals
 - Saved separately for each character
 

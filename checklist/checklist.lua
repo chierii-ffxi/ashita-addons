@@ -1,6 +1,6 @@
 addon.name    = 'checklist';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.4';
+addon.version = '0.5';
 addon.desc    = 'Daily, weekly and monthly to-do window. Display only.';
 
 require 'common';
@@ -50,16 +50,18 @@ local default_settings = T{
     goal    = T{ },  -- task id -> goal you set in "Edit tasks"
     count   = T{ },  -- task id -> { period, steps done }
     names   = T{ },  -- task id -> your wording
+    notes   = T{ '', '', '' },  -- the three lines under "Notes"
 };
 
 local config  = settings.load(default_settings);
 local confirm = false;
 local editing = false;
 local buffers = { };     -- text boxes for renaming, filled while editing
+local notes   = { };     -- text boxes of the notes
 local inputs  = { daily = { '' }, weekly = { '' }, monthly = { '' } };
 
 settings.register('settings', 'settings_update', function (s)
-    if (s ~= nil) then config = s; end
+    if (s ~= nil) then config, notes = s, { }; end
     settings.save();
 end);
 
@@ -247,6 +249,20 @@ local function draw_section(sec)
     imgui.Spacing();
 end
 
+local function draw_notes()
+    if (not imgui.CollapsingHeader('Notes###notes', ImGuiTreeNodeFlags_DefaultOpen)) then return; end
+    imgui.PushItemWidth(WIDTH);
+    for i = 1, 3 do
+        notes[i] = notes[i] or { config.notes[i] or '' };
+        if (imgui.InputText('##note_' .. i, notes[i], 128)) then
+            config.notes[i] = notes[i][1];
+            settings.save();
+        end
+    end
+    imgui.PopItemWidth();
+    imgui.Spacing();
+end
+
 ashita.events.register('d3d_present', 'present_cb', function ()
     if (not config.visible) then return; end
 
@@ -273,6 +289,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     local is_open = { true };
     if (imgui.Begin('Checklist', is_open, ImGuiWindowFlags_AlwaysAutoResize)) then
         for _, sec in ipairs(sections) do draw_section(sec); end
+        draw_notes();
         imgui.Separator();
         if (editing) then
             imgui.TextDisabled('Number = steps needed to finish. Click a name to change it.');
