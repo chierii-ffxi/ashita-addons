@@ -20,6 +20,7 @@ character you want to list, for example your mule.
 ## What is in the file
 
 - **List next**: up to seven suggestions, fast sellers first.
+- **Store with an NPC**: seals and crests you can hand in to free up space.
 - **Send to your main to craft**: materials that are worth more crafted.
 - **Can be traded in by the 100**: how many trades you have now.
 - **Fast, single and slow sellers**, and what is short of a full stack.
@@ -42,6 +43,7 @@ anything, not case sensitive.
 | `[exchange]` | 100 can be traded in |
 | `[slow]` | Sells, but takes a while |
 | `[main]` | Send to your main to craft |
+| `[npc]` | Can be stored with an NPC |
 | `[ignore]` | Left out of the file |
 | `[keep]` | Listed apart, never suggested |
 

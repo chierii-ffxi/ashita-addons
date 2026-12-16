@@ -1,6 +1,6 @@
 addon.name    = 'ahlist';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.8';
+addon.version = '0.9';
 addon.desc    = 'Writes your whole stock to a Markdown file, best auction sellers first. Read only.';
 
 require 'common';
@@ -69,6 +69,12 @@ Titanite
 Ramuite
 Leviatite
 
+# Can be stored with an NPC: hand these in to free up space.
+[npc]
+Beastmen's Seal
+Kindred's Seal
+*Kin*Crest
+
 # Left out of the file altogether.
 [ignore]
 *macaron*
@@ -79,6 +85,7 @@ Prism Powder
 Silent Oil
 Remedy
 Antacid
+Holy Water
 Automat. Oil*
 *Daifuku
 *Snow Cone
@@ -127,7 +134,7 @@ local function read_rules()
         local f = io.open(RULES, 'w');
         if (f ~= nil) then f:write(DEFAULT_RULES); f:close(); end
     end
-    local rules, section = { fast = { }, slow = { }, main = { }, singles = { }, exchange = { }, ignore = { }, keep = { } }, nil;
+    local rules, section = { fast = { }, slow = { }, main = { }, singles = { }, exchange = { }, ignore = { }, keep = { }, npc = { } }, nil;
     local f = io.open(RULES, 'r');
     if (f == nil) then return rules; end
     for line in f:lines() do
@@ -288,10 +295,12 @@ local function export()
 
     local rules = read_rules();
     local ready, short, other, slow, keep, bound = { }, { }, { }, { }, { }, 0;
-    local main, singles, exchange = { }, { }, { };
+    local main, singles, exchange, npc = { }, { }, { }, { };
     for _, item in ipairs(collect()) do
         if (matches(rules.ignore, item.name)) then
             -- left out on purpose
+        elseif (matches(rules.npc, item.name)) then
+            table.insert(npc, item);
         elseif (matches(rules.main, item.name)) then
             table.insert(main, item);
         elseif (matches(rules.exchange, item.name) and not matches(rules.fast, item.name)) then
@@ -350,6 +359,7 @@ local function export()
         table.insert(out, '');
     end
 
+    table_of(out, 'Store with an NPC', npc);
     table_of(out, 'Send to your main to craft', main);
     if (#exchange > 0) then
         table.insert(out, '## Can be traded in by the 100');
