@@ -36,14 +36,25 @@ Your Windows `Videos` folder is used until you set another one. `/mytv` shows or
 | Continue | Your last video, from where you stopped |
 | Pause, -10s, +30s, Skip OP, Prev, Next, Stop | Playback. Skip OP jumps 85 seconds |
 | Subtitles, Audio | Switch subtitle or audio track |
-| Small, Medium, Large and four corners | Size and place of the video |
+| Small, Medium, Large, Huge and four corners | Size and place of the video |
 | Click through video | Mouse clicks reach the game underneath |
 
 Commands: `/mytv continue`, `pause`, `next`, `prev`, `stop`, `folder [path]`, `mpv [path]`.
 
+## Chat over the video
+
+With the video in front of you, shouts can be missed. `/mytv shouts` turns on an
+overlay at the bottom left of the video: each line stays 20 seconds, four at most.
+
+| Command | What it does |
+|---|---|
+| `/mytv shouts [on\|off]` | Turn the overlay on or off (off at first) |
+| `/mytv shouts test` | Show a test line |
+| `/mytv shouts modes 10 11 12` | Which chat to show: 10 shout, 11 yell, 12 tell (the default), 9 say, 13 party, 14 linkshell |
+
 ## Good to know
 
 - The game music is muted while a video is open, and restored when you stop or close it. It comes back briefly after zoning before it is muted again. This was tested with an English client.
-- If you use [mybgm](../mybgm/), your music pauses during videos.
+- If you use [mybgm](../mybgm/), your music pauses while a video runs and comes back while the video is paused. Starting or resuming the music pauses the video.
 - Copy-protected streaming services do not play in mpv. This addon is for your own files.
 - Some non-English file names may show as `?` in the list.

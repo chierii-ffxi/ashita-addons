@@ -1,6 +1,6 @@
 addon.name    = 'mytv';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.7';
+addon.version = '0.10';
 addon.desc    = 'Browse your videos in game and play them in an mpv window on top.';
 
 require 'common';
@@ -16,6 +16,8 @@ local default_settings = T{
     corner       = '-40-40',  -- bottom right
     clickthrough = false,
     visible      = true,
+    shouts       = false,     -- show game chat over the video
+    shout_modes  = { 10, 11, 12 },  -- shout, yell, tell
 };
 local config = settings.load(default_settings);
 
@@ -31,6 +33,7 @@ local CONFIG = HOME .. 'mpv';              -- a private mpv folder: resume posit
 
 local folder  = '';    -- folder being browsed, relative to root
 local listing = nil;   -- cached contents of that folder
+local shown_root = nil;  -- the video folder that browsing is relative to
 
 local function message(text)
     print(chat.header(addon.name):append(chat.message(text)));
@@ -66,6 +69,18 @@ local function to_utf8(w)
     local out = ffi.new('char[?]', n);
     ffi.C.WideCharToMultiByte(65001, 0, w, -1, out, n, nil, nil);
     return ffi.string(out);
+end
+
+-- Game chat arrives in Shift-JIS; the player wants UTF-8.
+local function sjis_to_utf8(s)
+    local n = ffi.C.MultiByteToWideChar(932, 0, s, #s, nil, 0);
+    if (n <= 0) then return s; end
+    local wide = ffi.new('wchar_t[?]', n);
+    ffi.C.MultiByteToWideChar(932, 0, s, #s, wide, n);
+    local len = ffi.C.WideCharToMultiByte(65001, 0, wide, n, nil, 0, nil, nil);
+    local out = ffi.new('char[?]', len);
+    ffi.C.WideCharToMultiByte(65001, 0, wide, n, out, len, nil, nil);
+    return ffi.string(out, len);
 end
 
 local VIDEO = { mkv = true, mp4 = true, m4v = true, avi = true, mov = true, webm = true, wmv = true, ts = true, mpg = true };
@@ -216,6 +231,63 @@ end)
 ]]);
         f:close();
     end
+
+    -- The mybgm addon's music makes way while the video runs, and comes back
+    -- while it is paused, however it was paused.
+    f = io.open(CONFIG .. '\\scripts\\music.lua', 'wb');
+    if (f ~= nil) then
+        f:write([=[
+mp.observe_property('pause', 'bool', function (_, paused)
+    local pipe = io.open([[\\.\pipe\ffxi-mybgm]], 'wb')
+    if pipe then
+        pipe:write('set pause ', paused and 'no' or 'yes', '\n')
+        pipe:close()
+    end
+end)
+]=]);
+        f:close();
+    end
+
+    -- Shows lines the addon puts in shouts.txt (time, tab, text) at the bottom
+    -- of the video for a while, so town chat is not missed in full screen.
+    f = io.open(CONFIG .. '\\scripts\\shouts.lua', 'wb');
+    if (f ~= nil) then
+        f:write([[
+local overlay = mp.create_osd_overlay('ass-events')
+local path = mp.command_native({ 'expand-path', '~~/shouts.txt' })
+local SHOW, MAX = 20, 4
+local last = nil
+local function esc(s)
+    return (s:gsub('\\', '\\\\'):gsub('{', '\\{'):gsub('}', '\\}'))
+end
+local function refresh()
+    local f = io.open(path, 'rb')
+    local lines = {}
+    if f then
+        local now = os.time()
+        for line in f:lines() do
+            local t, text = line:match('^(%d+)\t(.*)$')
+            if t and now - tonumber(t) <= SHOW then lines[#lines + 1] = esc(text) end
+        end
+        f:close()
+    end
+    while #lines > MAX do table.remove(lines, 1) end
+    local text = table.concat(lines, '\\N')
+    if text == last then return end
+    last = text
+    if text == '' then
+        overlay:remove()
+    else
+        overlay.data = '{\\an1\\pos(24,696)\\fs26\\bord2\\shad1\\1c&H80FFFF&\\3c&H000000&}' .. text
+        overlay:update()
+    end
+end
+mp.add_periodic_timer(0.5, refresh)
+]]);
+        f:close();
+    end
+    f = io.open(CONFIG .. '\\shouts.txt', 'wb');   -- start with no old lines
+    if (f ~= nil) then f:close(); end
 end
 
 local function last_video()
@@ -268,7 +340,7 @@ local function play(path)
         return;
     end
 
-    local lines = { load_line(path, 'replace') };
+    local lines = { 'set pause no', load_line(path, 'replace') };
     local dir, name = path:match('^(.*)\\([^\\]+)$');
     if (dir ~= nil and dir:sub(1, #config.root) == config.root) then
         local found = false;
@@ -348,7 +420,20 @@ local function entry(label, yellow)
     return clicked;
 end
 
+-- Each character has its own video folder, so it can change under us. Stay in
+-- the same place if the new folder contains it, otherwise start at the top.
+local function follow_root()
+    if (shown_root == config.root) then return; end
+    if (shown_root ~= nil) then
+        local here = (folder == '') and shown_root or (shown_root .. '\\' .. folder);
+        local root = config.root .. '\\';
+        folder = (here:sub(1, #root):lower() == root:lower()) and here:sub(#root + 1) or '';
+    end
+    shown_root, listing, last_due = config.root, nil, 0;
+end
+
 local function draw_browser()
+    follow_root();
     if (listing == nil) then listing = list(folder); end
 
     imgui.TextDisabled(folder == '' and config.root or folder);
@@ -401,6 +486,7 @@ local function draw_controls()
     button('Small', function () place(18); end, true);
     button('Medium', function () place(25); end);
     button('Large', function () place(40); end);
+    button('Huge', function () place(50); end);
 
     button('Top left', function () place(nil, '+40+40'); end, true);
     button('Top right', function () place(nil, '-40+40'); end);
@@ -473,6 +559,14 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     end
 end);
 
+-- One line for the chat overlay.
+local function add_shout(text)
+    local f = io.open(CONFIG .. '\\shouts.txt', 'ab');
+    if (f == nil) then return; end
+    f:write(('%d\t%s\n'):fmt(os.time(), text));
+    f:close();
+end
+
 local COMMANDS = {
     pause    = function () send('cycle pause'); end,
     next     = function () send('playlist-next'); end,
@@ -496,7 +590,7 @@ ashita.events.register('command', 'command_cb', function (e)
                 message('Folder not found: ' .. root);
                 return;
             end
-            config.root, folder, listing = root, '', nil;
+            config.root, folder, listing, shown_root = root, '', nil, nil;
             settings.save();
         end
         message('Video folder: ' .. config.root);
@@ -510,6 +604,26 @@ ashita.events.register('command', 'command_cb', function (e)
             settings.save();
         end
         message('mpv: ' .. (find_mpv() or 'not found'));
+    elseif (verb == 'shouts') then
+        local sub = (args[3] or ''):lower();
+        if (sub == 'modes') then
+            local modes = {};
+            for i = 4, #args do
+                local m = tonumber(args[i]);
+                if (m ~= nil) then modes[#modes + 1] = m; end
+            end
+            if (#modes > 0) then config.shout_modes = modes; settings.save(); end
+            message('Chat modes shown: ' .. table.concat(config.shout_modes, ' ') .. '  (10 shout, 11 yell, 12 tell, 9 say, 13 party, 14 linkshell)');
+        elseif (sub == 'test') then
+            add_shout('Test: this is how shouts look over the video.');
+        else
+            if (sub == 'on') then config.shouts = true;
+            elseif (sub == 'off') then config.shouts = false;
+            else config.shouts = not config.shouts; end
+            settings.save();
+            message('Chat over video: ' .. (config.shouts and 'on' or 'off') .. '. Modes: ' .. table.concat(config.shout_modes, ' '));
+            if (config.shouts and not playing) then message('It shows while a video is playing.'); end
+        end
     elseif (action ~= nil) then
         action();
     elseif (#args == 1) then
@@ -519,7 +633,26 @@ ashita.events.register('command', 'command_cb', function (e)
     else
         message('/mytv shows or hides the window. Also: /mytv continue | pause | next | prev | stop');
         message('/mytv folder <path> - your video folder.  /mytv mpv <path> - where mpv.exe is');
+        message('/mytv shouts [on|off|test|modes <n> ...] - show game chat over the video');
     end
+end);
+
+-- Game chat for the video overlay.
+
+local function wanted(mode)
+    for _, m in ipairs(config.shout_modes) do
+        if (m == mode) then return true; end
+    end
+    return false;
+end
+
+ashita.events.register('text_in', 'text_in_cb', function (e)
+    if (not config.shouts or not playing or e.injected) then return; end
+    local mode = bit.band(e.mode, 0xFF);
+    if (not wanted(mode)) then return; end
+    local text = e.message:gsub('[\30\31].', ''):gsub('\239\39', '['):gsub('\239\40', ']');
+    text = text:gsub('[%c]', ' '):gsub('%s+$', '');
+    if (text ~= '') then add_shout(sjis_to_utf8(text)); end
 end);
 
 ashita.events.register('unload', 'unload_cb', function ()

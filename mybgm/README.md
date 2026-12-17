@@ -44,6 +44,7 @@ Your Windows `Music` folder is used until you set another one. Settings are save
 
 ## Good to know
 
+- With [mytv](../mytv/): starting or resuming your music pauses the video. Use `/mybgm pause` rather than `stop` during a video, because `stop` brings the game music back.
 - The game music comes back briefly after zoning, before the addon mutes it again.
 - If the game crashes, your music may keep playing. Load the addon and type `/mybgm stop`.
 - The game's messages are read to know whether its music is muted. This was tested with an English client.

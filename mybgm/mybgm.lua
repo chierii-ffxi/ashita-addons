@@ -1,6 +1,6 @@
 addon.name    = 'mybgm';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.4';
+addon.version = '0.5';
 addon.desc    = 'Shuffles your own music with mpv in place of the game music.';
 
 require 'common';
@@ -150,6 +150,15 @@ end
 mp.register_event('file-loaded', note)
 mp.observe_property('pause', 'string', note)
 mp.register_event('shutdown', function () os.remove(OUT) end)
+-- Music that starts playing pauses a video of the mytv addon.
+mp.observe_property('pause', 'bool', function (_, paused)
+    if paused then return end
+    local pipe = io.open('\\\\.\\pipe\\ffxi-mytv', 'wb')
+    if pipe then
+        pipe:write('set pause yes\n')
+        pipe:close()
+    end
+end)
 ]]);
     f:close();
 end
