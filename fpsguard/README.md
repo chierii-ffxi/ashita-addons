@@ -4,6 +4,8 @@ Keeps crowded fights playable. When the frame rate drops, it lowers a few of the
 
 A small tag (`FPS guard: max 25 characters`) is shown only while something is lowered.
 
+**Note:** this was written for the original game renderer and the older DirectX wrappers. With a newer renderer such as XIris you may not need it at all. That is still being tested, so treat it as unconfirmed.
+
 ## What it does
 
 | Frame rate | What changes |
