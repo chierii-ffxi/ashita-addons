@@ -2,18 +2,45 @@
 
 Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 
+## Hints
+
+Deliberately small. Each one only reads what the game already shows you (chat,
+your own status effects and skills) and tells you something. They send nothing to the game
+and never act for you. Other addons do more, but these are meant to be a light
+touch for players who want a reminder and not an assistant.
+
 | Addon | What it does |
 |---|---|
-| [checklist](checklist/) | In-game daily, weekly and monthly to-do window |
-| [bookexport](bookexport/) | Exports and checks your macro books and equipment sets as readable Markdown |
-| [mybgm](mybgm/) | Shuffles your own music in place of the game music (needs mpv) |
-| [mytv](mytv/) | Browse and watch your videos on top of the game (needs mpv) |
 | [chainhint](chainhint/) | Reminds you which of your weapon skills chain with the one you just used |
-| [fpsguard](fpsguard/) | Lowers a few game settings while the frame rate is low, then restores them |
 | [foodhint](foodhint/) | Tells you when your food wears off, and once more three minutes later |
-| [ahlist](ahlist/) | Writes your stock to a file, sorted by what to auction next |
-| [gearhint](gearhint/) | On job change, lists macro gear that is not in your inventory or wardrobes |
 | [dihint](dihint/) | Tells you where Domain Invasion is next, from the last Unity announcement |
+
+## For the official macro books
+
+For players who do not use GearSwap and keep their gear in the game's own macro
+books and equipment sets. Both only read your macro and equipment files.
+
+| Addon | What it does |
+|---|---|
+| [bookexport](bookexport/) | Exports and checks your macro books and equipment sets as readable Markdown |
+| [gearhint](gearhint/) | On job change, lists gear your macros use that is not in your inventory or wardrobes |
+
+## Music and video
+
+Both need [mpv](https://mpv.io).
+
+| Addon | What it does |
+|---|---|
+| [mybgm](mybgm/) | Shuffles your own music in place of the game music |
+| [mytv](mytv/) | Browse and watch your videos on top of the game, with game chat shown over them if you like |
+
+## Other tools
+
+| Addon | What it does |
+|---|---|
+| [checklist](checklist/) | In-game daily, weekly and monthly to-do window, with a few lines for notes |
+| [ahlist](ahlist/) | Writes your stock to a file, sorted by what to auction next |
+| [fpsguard](fpsguard/) | Lowers a few game settings while the frame rate is low, then restores them |
 
 ## Install
 
