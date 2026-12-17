@@ -1,6 +1,6 @@
 addon.name    = 'mytv';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.10';
+addon.version = '0.11';
 addon.desc    = 'Browse your videos in game and play them in an mpv window on top.';
 
 require 'common';
@@ -650,7 +650,12 @@ ashita.events.register('text_in', 'text_in_cb', function (e)
     if (not config.shouts or not playing or e.injected) then return; end
     local mode = bit.band(e.mode, 0xFF);
     if (not wanted(mode)) then return; end
-    local text = e.message:gsub('[\30\31].', ''):gsub('\239\39', '['):gsub('\239\40', ']');
+    -- Turn auto-translate codes into words first, then drop colour and prompt codes.
+    local ok, parsed = pcall(function ()
+        return AshitaCore:GetChatManager():ParseAutoTranslate(e.message, true);
+    end);
+    local text = ok and parsed or e.message;
+    text = text:gsub('[\30\31\127].', ''):gsub('\239\39', '['):gsub('\239\40', ']');
     text = text:gsub('[%c]', ' '):gsub('%s+$', '');
     if (text ~= '') then add_shout(sjis_to_utf8(text)); end
 end);
