@@ -1,6 +1,6 @@
 addon.name    = 'dihint';
 addon.author  = 'chierii-ffxi';
-addon.version = '0.5';
+addon.version = '0.6';
 addon.desc    = 'Remembers the last Domain Invasion announcement in Unity chat. Read only.';
 
 require 'common';
@@ -20,12 +20,13 @@ local PLACES = {
 local LEADERS = { 'sylvie', 'apururu' };
 local UNITY_MODE = 212;  -- chat mode of Unity leader lines
 local WARNING = 10 * 60; -- the announcement comes this long before the fight
+local STALE   = 2 * 3600;  -- older than this, the rotation has surely moved on
 local ONGOING = 30 * 60; -- without a victory line, call a fight on-going this long
 
 -- What a line says about the fight it names.
 local function kind_of(line)
     if (line:find('10 minutes', 1, true)) then return 'soon'; end
-    if (line:find('has appeared', 1, true)) then return 'on'; end
+    if (line:find('has appeared', 1, true) or line:find('please head to', 1, true)) then return 'on'; end
     if (line:find('beaten', 1, true) or line:find('we won', 1, true) or line:find('is no more', 1, true)) then return 'done'; end
     return 'other';
 end
@@ -99,6 +100,12 @@ ashita.events.register('command', 'command_cb', function (e)
     local after = PLACES[tonumber(place) % #PLACES + 1].name;
 
     if (kind == '') then kind = 'soon'; end  -- files from 0.2
+
+    if (age > STALE) then
+        message('No recent information available.');
+        message(('Last heard: %s, %s.'):fmt(last.name, ago(age)));
+        return;
+    end
 
     if (kind == 'soon' and age < WARNING) then
         message(('NEXT: %s within %d min.'):fmt(last.name, math.ceil((WARNING - age) / 60)));

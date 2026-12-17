@@ -19,6 +19,7 @@ remember what is said while you are logged in.
 | `NEXT: <place> within N min` | A fight has just been announced |
 | `ON-GOING: <place>` | The fight is running |
 | `NEXT: <place> (time not announced yet)` | The last fight is over |
+| `No recent information available` | Nothing heard for 2 hours |
 
 The order is Escha - Zi'Tah, Escha - Ru'Aun, Reisenjima. Without a victory line a
 fight counts as on-going for 30 minutes.
