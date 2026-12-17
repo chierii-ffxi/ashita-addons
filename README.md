@@ -13,6 +13,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 | [foodhint](foodhint/) | Tells you when your food wears off, and once more three minutes later |
 | [ahlist](ahlist/) | Writes your stock to a file, sorted by what to auction next |
 | [gearhint](gearhint/) | On job change, lists macro gear that is not in your inventory or wardrobes |
+| [dihint](dihint/) | Tells you where Domain Invasion is next, from the last Unity announcement |
 
 ## Install
 
