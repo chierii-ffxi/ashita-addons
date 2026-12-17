@@ -12,6 +12,7 @@ Small addons for [Ashita v4](https://ashitaxi.com/) (Final Fantasy XI).
 | [fpsguard](fpsguard/) | Lowers a few game settings while the frame rate is low, then restores them |
 | [foodhint](foodhint/) | Tells you when your food wears off, and once more three minutes later |
 | [ahlist](ahlist/) | Writes your stock to a file, sorted by what to auction next |
+| [gearhint](gearhint/) | On job change, lists macro gear that is not in your inventory or wardrobes |
 
 ## Install
 
